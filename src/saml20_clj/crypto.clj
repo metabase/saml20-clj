@@ -64,14 +64,26 @@
     (.getSignature object)))
 
 (defn signed?
-  "Returns true when an xml object has a top-level Signature Element"
+  "Returns true when a SAML object has a top-level Signature element that was unmarshalled as a signature."
+  [object]
+  ;; Not `.isSigned`: that goes by the name of the child element, and the unmarshaller follows an `xsi:type` attribute
+  ;; before the name. [[assert-signature-valid-when-present]] validates what `.getSignature` returns, so an element
+  ;; counts as a signature here only if it would be validated there.
+  (some? (signature object)))
+
+(defn- assert-signature-element-was-unmarshalled
+  "Raises if a SAML object has a top-level element named Signature that was not unmarshalled as a signature."
   [object]
   (when-let [object (coerce/->SAMLObject object)]
-    (.isSigned object)))
+    (when (and (.isSigned object)
+               (nil? (.getSignature object)))
+      (throw (ex-info "Signature element is not a signature"
+                      {:object (coerce/->xml-string object)})))))
 
 (defn assert-signature-valid-when-present
   "Attempts to validate any signatures in a SAML object. Raises if signature validation fails."
   [object credential]
+  (assert-signature-element-was-unmarshalled object)
   (when-let [signature (signature object)]
     (when-let [credential (coerce/->Credential credential)]
       ;; validate that the signature conforms to the SAML signature spec
