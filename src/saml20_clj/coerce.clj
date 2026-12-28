@@ -95,11 +95,21 @@
                                     (count key-bytes)
                                     "AES"))
 
+(defn- request-params
+  "The ring request's params as a map of String parameter names to String arrays, as a servlet request
+  exposes them."
+  [request]
+  (into {}
+        (for [[k v] (:params request)]
+          [(if (keyword? k) (name k) (str k))
+           (into-array String (if (sequential? v) v [v]))])))
+
 (defn ring-request->HttpServletRequestSupplier
   "Returns a NonnullSupplier<HttpServletRequest> object from a ring request map. Works as a compability shimS
   with OpenSAML."
   ^jakarta.servlet.http.HttpServletRequest [request]
-  (let [http-request
+  (let [params (request-params request)
+        http-request
         (reify jakarta.servlet.http.HttpServletRequest
           (getMethod [_]
             (condp = (:request-method request)
@@ -111,8 +121,12 @@
           (getQueryString [_]
             (:query-string request))
           (getParameter [_ param]
-            (or (get-in request [:params (keyword param)])
-                (get-in request [:params param]))))]
+            (when-let [values (get params (str param))]
+              (first values)))
+          (getParameterMap [_]
+            params)
+          (getParameterValues [_ param]
+            (get params (str param))))]
     (reify net.shibboleth.shared.primitive.NonnullSupplier
       (get [_] http-request))))
 
