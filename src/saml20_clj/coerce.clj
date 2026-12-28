@@ -100,9 +100,11 @@
   exposes them."
   [request]
   (into {}
-        (for [[k v] (:params request)]
+        (for [[k v] (:params request)
+              :let [values (if (sequential? v) v [v])]
+              :when (every? string? values)]
           [(if (keyword? k) (name k) (str k))
-           (into-array String (if (sequential? v) v [v]))])))
+           (into-array String values)])))
 
 (defn ring-request->HttpServletRequestSupplier
   "Returns a NonnullSupplier<HttpServletRequest> object from a ring request map. Works as a compability shimS

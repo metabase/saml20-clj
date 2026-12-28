@@ -36,6 +36,11 @@
       (is (= "b" (.getParameter request "RelayState")))
       (is (= ["a"] (vec (.getParameterValues request "SAMLResponse"))))
       (is (= #{"SAMLResponse" "RelayState"} (set (keys (.getParameterMap request)))))))
+  (testing "a nested or non-string param is left out instead of failing the request"
+    (let [request (servlet-request {:params {:SAMLResponse "a" :nested {:b "c"} :upload {:tempfile "x"} :n 1}})]
+      (is (= "a" (.getParameter request "SAMLResponse")))
+      (is (nil? (.getParameter request "nested")))
+      (is (= #{"SAMLResponse"} (set (keys (.getParameterMap request)))))))
   (testing "repeated values are all exposed"
     (is (= ["a" "b"] (vec (.getParameterValues (servlet-request {:params {:SAMLResponse ["a" "b"]}})
                                                "SAMLResponse"))))))
